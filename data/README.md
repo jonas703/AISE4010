@@ -7,7 +7,7 @@ The raw data is not committed: it is about 130 MB and can be downloaded from its
 2. Extract `household_power_consumption.txt` into the **repository root**, next to the notebook:
 
 ```
-AISE4010_Project_Group11.ipynb
+AISE4010_Project_Group11_Notebook.ipynb
 household_power_consumption.txt   <- place here
 ```
 

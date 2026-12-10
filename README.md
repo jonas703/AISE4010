@@ -2,7 +2,7 @@
 
 This project forecasts the hourly electricity use of one household. The target is `Global_active_power` in kW. Traditional baselines, an MLP, a CNN, recurrent networks, a TCN and a Transformer are compared under one controlled protocol: the same chronological split, windows, metrics and validation-only tuning. The test set is evaluated once, at the end.
 
-All executable work, figures and tables are in **`AISE4010_Project_Group11.ipynb`**. That notebook is the single authoritative artifact.
+All executable work, figures and tables are in **`AISE4010_Project_Group11_Notebook.ipynb`**. That notebook is the single authoritative artifact. The four-page IEEE report is **`AISE4010_Project_Group11_Report.pdf`**, and every figure and table it cites is saved in [`report_figures/`](report_figures).
 
 ## Problem
 
@@ -38,7 +38,7 @@ On Windows, if PyTorch cannot find the CUDA DLLs, uncomment the three `PATH` lin
 
 ## Running the notebook
 
-Open `AISE4010_Project_Group11.ipynb` with the `4010-DeepLearning` kernel. Set the flags in the **Run settings** cell, then use **Restart & Run All**.
+Open `AISE4010_Project_Group11_Notebook.ipynb` with the `4010-DeepLearning` kernel. Set the flags in the **Run settings** cell, then use **Restart & Run All**.
 
 | Flag | `True` | `False` (default) |
 |---|---|---|
@@ -66,8 +66,9 @@ Every loaded model is checked against the validation score saved with it, so a b
 11. Test set evaluation (one run), with error by hour and month, forecast plots, refit effect, the selected model and **Table 1** (final comparison)
 12. Additional analysis: periodogram (time/frequency) and failure regime
 13. Reliability and limits: empirical error bands, input-noise robustness and limitations
-14. Reproducibility: environment and commit, plus a smoke test
-15. Contribution log
+14. Edge deployment: hardware usage of the selected models on an NVIDIA Jetson, from `deploy/tegrastats.log` (Figure 40)
+15. Reproducibility: environment and commit, plus a smoke test
+16. Team contributions and GenAI disclosure
 
 ### Expected runtime
 
@@ -83,7 +84,9 @@ CPU training is much slower. Inference latencies depend on the device, so only c
 ## Repository layout
 
 ```
-AISE4010_Project_Group11.ipynb    the project notebook (run top to bottom, outputs kept)
+AISE4010_Project_Group11_Notebook.ipynb  the project notebook (run top to bottom, outputs kept)
+AISE4010_Project_Group11_Report.pdf      the four-page IEEE report
+report_figures/                   the figures and tables the report cites, as PNG (see below)
 README.md                         this file
 4010-DeepLearning.yaml            conda environment
 data/README.md                    how to get the raw data (data itself not committed)
@@ -92,8 +95,24 @@ models/combined/stage2.pkl        Stage 2 models, searches, refits, and the smoo
 models/combined/stage3.pkl        Stage 3 Transformer, its searches and refit
 models/test_predictions.pkl       stored test forecasts of every model (one test run)
 models/test_predictions_selected.pkl  stored test forecasts of the selected model
+models/stage1_best.pt, stage2_best.pt, combined/combinedModelCheckpoints.zip  earlier checkpoints, not used by the notebook
+deploy/export_bundle.py           exports the selected refitted models to deploy/bundle/ (run once on the PC)
+deploy/jetson_forecast.py         runs the selected models on the Jetson (numpy, pandas and xgboost only) and checks them against the stored test forecasts
+deploy/bundle/                    the exported models and reference forecasts
+deploy/tegrastats.log             Jetson hardware log of that run (Figure 40)
 AISE4010_Project Information_2026.pdf  project specification
 ```
+
+### Report figures and tables
+
+`report_figures/` holds every figure and table the report cites, numbered as in the notebook:
+
+| Files | Contents |
+|---|---|
+| `figureNN.png` (`figure12a`, `figure16a`–`d` for multi-part figures) | Figures 1, 3, 6, 7, 12, 13, 16, 18, 20, 21, 31 and 36–40, copied from the notebook's stored outputs |
+| `fig21_report.png`, `fig37_report.png`, `fig38_report.png` | Figures 21, 37 and 38 redrawn at one IEEE column (3.4 in) with 8 pt text; these are the versions printed in the report |
+| `table1a.png`, `table1b.png` | Notebook Tables 1a (`168h_to_24h`) and 1b (`24h_to_1h`): every model on the test set |
+| `table1_report.png` | The report's condensed Table 1: the best model of each family on both setups |
 
 ## Results summary
 
@@ -103,8 +122,10 @@ The test split (Feb to Nov 2010) was scored once, after every choice was made on
 
 | Setup | Selected option | Val MAE | Test MAE | Test RMSE | vs seasonal naive | Latency |
 |---|---|---|---|---|---|---|
-| `168h_to_24h` | Greedy mean (2): Gradient boosting + Stacked SimpleRNN (tuned) | 0.4031 | **0.4096** | 0.5855 | **−27.4 %** | 1.97 ms |
-| `24h_to_1h` | Gradient boosting + EWMA inputs | 0.3036 | **0.2947** | 0.4493 | **−47.8 %** | 0.43 ms |
+| `168h_to_24h` | Greedy mean (2): Gradient boosting + Stacked SimpleRNN (tuned) | 0.4031 | **0.4096** | 0.5855 | **−27.4 %** | 8.89 ms |
+| `24h_to_1h` | Gradient boosting + EWMA inputs | 0.3036 | **0.2947** | 0.4493 | **−47.8 %** | 1.54 ms |
+
+Latency is the time to forecast one window on the PC's CPU, as timed in the notebook run. Each selected option is within 0.01 kW of the most accurate option on validation (a four-model ensemble, 14.83 ms and 5.52 ms) at 40–72 % less latency.
 
 Refitting on train + validation, with the same hyperparameters, lowers the test MAE further: to 0.4034 (−28.5 %) for `168h_to_24h` and 0.2832 (−49.8 %) for `24h_to_1h`.
 
@@ -121,5 +142,6 @@ Refitting on train + validation, with the same hyperparameters, lowers the test 
 - The Transformer is competitive but not the best: it ranks 8th of 24 models on validation for `168h_to_24h` and 10th of 24 for `24h_to_1h`. It also needs the longest tuning time.
 - Validation and test MAE agree closely, within about 0.01 kW for the selected options, so the validation-only selection held up on unseen data.
 - The 80 % empirical error bands, built from validation residuals, cover 79.9 % (`168h_to_24h`) and 80.5 % (`24h_to_1h`) of measured test hours.
-- **Failure regime** (Figure 37): the error grows with the load. In the top load quintile the forecasts are too low on average (bias −0.70 kW day-ahead, −0.42 kW hour-ahead). In the lowest quintile they are slightly too high. Most of the worst test days fall on weekends: every one of the five worst for `24h_to_1h`, and three of five for `168h_to_24h`.
+- **Failure regime** (Figure 37): the error grows with the load. In the top load quintile the forecasts are too low on average (bias −0.70 kW day-ahead, −0.42 kW hour-ahead). In the lowest quintile they are slightly too high. Most of the worst test days fall on weekends or the Monday after: four of the five worst for `24h_to_1h` are weekend days and the fifth is a Monday; for `168h_to_24h` three are Sundays and two are Mondays.
+- **Edge deployment** (Figure 40): the refitted selected models run CPU-only on an NVIDIA Jetson Orin Nano with numpy, pandas and xgboost. The whole test-split run, including loading the raw data and building features, took 33 s on one CPU core. Board power rose by about 1.2 W (39.9 J above idle), peak RAM by about 1.1 GB, the GPU stayed at 0 % and the peak junction temperature did not rise.
 
